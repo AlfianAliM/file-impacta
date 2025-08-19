@@ -23,7 +23,7 @@ except Exception as e:
 # --- Inisialisasi Model Gemini ---
 try:
     # Menggunakan model vision yang sesuai. 'gemini-1.5-flash-latest' adalah pilihan yang cepat dan kuat.
-    model = genai.GenerativeModel('models/gemini-2.5-flash-latest')
+    model = genai.GenerativeModel('models/gemini-2.5-flash')
 except Exception as e:
     st.error(f"Gagal memuat model Gemini. Pastikan API Key Anda benar dan model tersedia: {e}")
     st.stop()
