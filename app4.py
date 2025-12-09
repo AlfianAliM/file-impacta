@@ -7,6 +7,8 @@ import io
 import os
 
 # --- Konfigurasi & Inisialisasi API ---
+
+
 def init_gemini():
     try:
         config = toml.load("config.toml")
@@ -14,16 +16,18 @@ def init_gemini():
         genai.configure(api_key=api_key)
         return genai.GenerativeModel("models/gemini-2.5-flash")
     except FileNotFoundError:
-        st.error("❌ config.toml tidak ditemukan. Pastikan file ada di direktori yang sama.")
+        st.error(
+            "❌ config.toml tidak ditemukan. Pastikan file ada di direktori yang sama.")
     except KeyError:
         st.error("❌ Bagian [gemini] atau 'api_key' tidak ada di config.toml.")
     except Exception as e:
         st.error(f"❌ Gagal inisialisasi Gemini API: {e}")
     st.stop()
-    
+
+
 def build_prompt_for_multiple_csv(csv_data_list):
     """Membangun prompt lengkap dengan instruksi dan gabungan data CSV untuk AI."""
-    
+
     # Menggabungkan semua data CSV menjadi satu string, dengan pemisah yang jelas
     combined_csv_content = ""
     for item in csv_data_list:
@@ -81,6 +85,7 @@ def build_prompt_for_multiple_csv(csv_data_list):
     """
     return [prompt]
 
+
 def get_analysis_for_multiple_files(uploaded_files):
     """Mengirim gabungan konten CSV ke AI dan mem-parsing respons JSON."""
     if not uploaded_files:
@@ -93,17 +98,17 @@ def get_analysis_for_multiple_files(uploaded_files):
             filename = os.path.splitext(file.name)[0]
             content = file.getvalue().decode("utf--8")
             csv_data_list.append({"filename": filename, "content": content})
-        
+
         prompt_parts = build_prompt_for_multiple_csv(csv_data_list)
         model = init_gemini()
         response = model.generate_content(prompt_parts)
-        
+
         raw_text = response.text.strip()
         if raw_text.startswith("```json"):
             raw_text = raw_text[len("```json"):].strip()
         if raw_text.endswith("```"):
             raw_text = raw_text[:-3].strip()
-            
+
         parsed_json = json.loads(raw_text)
         return parsed_json, None
     except json.JSONDecodeError as e:
@@ -112,6 +117,7 @@ def get_analysis_for_multiple_files(uploaded_files):
         return None, "Terjadi kesalahan format pada respons AI."
     except Exception as e:
         return None, f"❌ Terjadi kesalahan saat analisis AI: {e}"
+
 
 # --- Tampilan Streamlit ---
 st.set_page_config(layout="wide", page_title="Juri Produktivitas Karyawan")
@@ -129,7 +135,8 @@ if uploaded_files:
     st.write(f"**Total File Terunggah:** {len(uploaded_files)}")
     with st.expander("Lihat Preview Data (File Pertama)"):
         try:
-            df_preview = pd.read_csv(io.StringIO(uploaded_files[0].getvalue().decode('utf-8')))
+            df_preview = pd.read_csv(io.StringIO(
+                uploaded_files[0].getvalue().decode('utf-8')))
             st.dataframe(df_preview.head())
         except Exception as e:
             st.warning(f"Tidak dapat menampilkan preview: {e}")
@@ -140,39 +147,42 @@ if st.button("Analisis Produktivitas", use_container_width=True, type="primary")
     else:
         with st.spinner("⏳ AI sedang menganalisis data dari semua file, mohon tunggu..."):
             results, error = get_analysis_for_multiple_files(uploaded_files)
-        
+
         if error:
             st.error(error)
         elif results and "employee_judgements" in results:
             st.subheader("🏆 Hasil Analisis Produktivitas")
-            
+
             if "workload_realization" in results:
                 st.markdown("#### Workload Realization (Total Timebox)")
                 df_workload = pd.DataFrame(results["workload_realization"])
                 st.dataframe(df_workload, use_container_width=True)
 
             st.markdown("---")
-            
-            judgements = sorted(results.get("employee_judgements", []), key=lambda x: x.get("rank", 999))
-            
+
+            judgements = sorted(results.get(
+                "employee_judgements", []), key=lambda x: x.get("rank", 999))
+
             for j in judgements:
                 name = j.get("employee_name", "N/A")
                 rank = j.get('rank', 'N/A')
                 total_score = j.get('total', 'N/A')
-                
+
                 with st.container(border=True):
                     st.subheader(f"Peringkat #{rank}: {name}")
-                    
+
                     col1, col2 = st.columns([1, 2])
                     with col1:
-                        st.metric(label="Total Skor", value=f"{total_score} / 50")
+                        st.metric(label="Total Skor",
+                                  value=f"{total_score} / 50")
                         st.markdown("**Detail Skor:**")
                         st.json(j.get("scores", {}))
-                    
+
                     with col2:
                         st.markdown(f"**Komentar Juri:**")
                         st.info(j.get('comment', 'Tidak ada komentar.'))
-            
+
             st.subheader("✨ Ringkasan Performa Terbaik")
-            st.success(f"**Peraih Peringkat Teratas:** {results.get('top_performer_name', 'N/A')}")
+            st.success(
+                f"**Peraih Peringkat Teratas:** {results.get('top_performer_name', 'N/A')}")
             st.markdown(results.get("overall_summary", "Tidak ada ringkasan."))
